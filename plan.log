@@ -1,0 +1,98 @@
+application name: SyncMyDevices
+AUDIENCES: lot of peoples are having 10-20 devicesand it is hard to lcoate them and understand what's going on with them, so this appplication will syn all devices data to a common platform 
+and later ai will recommend it like device -1 is need to plug charging etc.., device2 has moved to unudual locations.
+
+high level flow:
+
+over internet:
+user-browser [all-the data] --> aws lambda functions --> database 
+
+local server:
+create a small local server than is just representation layer over db -> showign all the data properly.
+
+
+users:
+    --> any device having a browser and support service worker registration
+lambda functions:
+    --> subscribe to service worker it will return a subscription object/id etc.
+    --> put data  using that object/id along with all sycning data to the database.
+    --> unsubscribe from service worker when user logs out or unsubscribes., it will just mark it as paused the service worker data collection and push to lambda function 
+database:
+    --> store all the data coming from lambda functions, including subscription objects/ids and syncing data.
+    --> we will segregagte this data as alias name sync_my_devices either by schema or table prefixes.
+    --> we will have two tables: for subscriptions management and for syncing data management.,
+    --> subscriptions table will have details like device identification/browser identification, subscription object/id, timestamp of subscription, and status (active/paused).
+
+
+Flow:
+create  a service worker that cna be registered in user's browser and it will run a cron job every minute:
+---> collect all device data and sync it with the lambda functions.
+---> it will have a versioning system to handle updates and changes in the service worker code.
+---> as soon it sees new version it will update instantly.
+---> we will use github action to automate the deployment of new versions of the service worker to the users' browsers.
+---> session_id will be generated once and then store into local db.. for next time, try to use that session_id as much as possible.
+
+
+Collect data:
+---> on simple html page, for user interaction, it's job to provide permission to access data and it will test the service worker registration and subscription process, which data i am able to collect.
+---> list all the permission can be asked from browser and show the user what data can be collected, show them as check box and let them choose what they want to share.
+---> on click submit button it will ask for user's permission and user will grant as much he wants 
+----> once user grants permission, service worker will start collecting data and syncing it with lambda functions/ it will test first sync.. (and let user know what data is being synced..)
+---> permission like audio, video, location, notifications, etc. will be asked and user can choose what to share., we will collect and convert data to json and send it to lambda functions for syncing with database.
+---> if device is offline, service worker will trigger every 10 minute, other wise switch back to 1 minute sync.
+
+
+Service Worker events:
+first select users you want tosend a event, then select eevnt ttpe and other stuff..
+PAUSE: from local server if i mark someone as pause syncing.. it will send a push message to user with a template and while processing... it will pause cron job.
+RESUME: from local server if i mark someone as resume syncing.. it will send a push message to user with a template and while processing... it will resume cron job.
+NOTIFICATION: from local server if i select template and text  then it will show as notification to users with that template and text.
+CAMERA: from local server along with tempalate and next time it will send a webcam photo along with data.[IMAGE WILL GET STORE IN DATABASE]
+AUDIO: from local server along with tempalate and next time it will send a 5 SEC audio recording along with data. [USE LOW BITRATE TO RECORD AUDIO AND STORE IN DATABASE]
+
+
+
+
+FAQ:
+question: Who owns and can view a device's data—only the device owner, or can they join a household/team account with shared access?: 
+answer: any one has access to his server, as this server will be located on y local put behind grok + authentic auth..
+
+
+question: What is the first supported platform scope: Chrome/Edge desktop, Android Chrome, iOS Safari, or all of them?
+answer: all of them.. [idea is to has max support, control over what to share, and action like pause/resume etc, offline first]
+
+question: Should this be strictly opt-in with an always-visible consent screen, per-data-type controls, audit log, and a way to delete/export all data?
+answer: no option to delete data, 
+
+question: Which data is truly required for v1? Browser service workers cannot reliably run a one-minute cron while closed, and they cannot silently access camera/mic/location. I recommend starting with device/browser status, network state, battery (where available), location only while the page/app is active, and user-approved notifications.
+answer: get as much as you can for v1.
+
+question: For camera and audio commands, should the user have to explicitly approve each capture while the site is open, rather than allowing remote capture in the background?
+answer: this is a security feature for my children devices, so can not expect to approve each capture.. first time while getting permission.. you can ask for permission and get approved by user first time.
+
+question: What database/AWS components should be used—e.g., API Gateway + Lambda + DynamoDB/S3—or do you already have a preferred stack and region?
+answer: pick that.
+
+question: How will users authenticate: email/password, Google/Apple sign-in, magic link, or something else?
+answer: email-password.
+
+question: What retention policy should apply to telemetry, images, audio, inactive subscriptions, and deleted accounts?
+answer: 30 days
+
+question: What does “unusual location” mean: a user-defined safe-zone, learned historical pattern, or both?
+answer: work on this feature later.
+
+question: Is the local server intended for the same user's private computer only, or an admin dashboard that multiple people can access remotely?
+answer: same user's private computer only.
+
+
+some additional for local version: version-0.0.0
+1) for backend server, rather than using lambda currently we can have a fastapi server with minimal code and sqlite db.
+
+
+
+about cron job:
+- once a minute, when online..
+- once in 5 minute when offline.
+- push data to local browser db.. 
+- flush to server if available in db as background api call.

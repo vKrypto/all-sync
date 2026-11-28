@@ -1,0 +1,38 @@
+name: Deploy SyncMyDevices static app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp and verify build version
+        run: |
+          python scripts/stamp-build.py
+          node --check public/sw.js
+          node -e "const fs=require('fs'); new Function(fs.readFileSync('public/index.html','utf8').split('<script>')[1].split('</script>')[0])"
+      - name: Upload static artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
